@@ -2077,11 +2077,35 @@
     const DEFAULT_APP_SETTINGS = {
         objects: [
             {
-                id: 'obj-1',
-                name: 'Пример объекта', elements: ['Основное здание'] }
-
+                id: 'preset-obj-1',
+                name: 'Северное Тушино (Сборно-разборные конструкции в стиле "Крым")',
+                elements: [
+                    'Культурно-досуговый центр (Северное Тушино)',
+                    'Фестивальная площадка (Северное Тушино)',
+                    'Система наружного электроосвещения (Северное Тушино)'
+                ]
+            },
+            {
+                id: 'obj-2',
+                name: 'ул. Бориса Пастернака (Сборно-разборные конструкции в стиле "Крым")',
+                elements: [
+                    'Культурно-досуговый центр (ул. Бориса Пастернака)',
+                    'Фестивальная площадка (ул. Бориса Пастернака)',
+                    'Временный прокат (ул. Бориса Пастернака)'
+                ]
+            },
+            {
+                id: 'obj-3',
+                name: 'Царицыно (Сборно-разборные конструкции в стиле "Царицынский")',
+                elements: ['Прокат (Царицыно)']
+            },
+            {
+                id: 'obj-4',
+                name: 'Коломенское (Фестивально-ярмарочная площадки Коломенское)',
+                elements: ['Торговые павильоны (Коломенское)']
+            }
         ],
-        contractors: ['Пример подрядчика']
+        contractors: ['ООО "Город Мастеров"', 'ООО "Ухоженный сад"']
     };
 
     const SETTINGS_KEY = 'appSettings';
@@ -3515,7 +3539,7 @@
             });
         });
         DEFAULT_APP_SETTINGS.contractors.forEach(function (name, index) {
-            add({ id: 'contractor-' + (index + 1), kind: 'contractor', name: name });
+            add({ id: 'preset-contractor-' + (index + 1), kind: 'contractor', name: name });
         });
         return map;
     }
@@ -3843,7 +3867,7 @@
             const defaultIndex = DEFAULT_APP_SETTINGS.contractors.findIndex(function (item) {
                 return formulationKey(item) === formulationKey(name);
             });
-            let id = defaultIndex !== -1 ? 'contractor-' + (defaultIndex + 1) : legacySharedId('legacy-contractor', name);
+            let id = defaultIndex !== -1 ? 'preset-contractor-' + (defaultIndex + 1) : legacySharedId('legacy-contractor', name);
             if (sharedRecords[id]) {
                 if (sharedRecords[id].deleted) return;
                 id = legacySharedId('legacy-contractor', name);
@@ -3970,6 +3994,21 @@
 
             mergeStoredSharedSnapshot(records, stored);
             mergeStoredSharedSnapshot(records, localBackup);
+            // Keep renamed examples and objects with user-added elements.
+            const demo = records['obj-1'];
+            const children = Object.values(records).filter(row => row.parentId === 'obj-1' && !row.deleted);
+            if (demo && demo.name === 'Пример объекта' && children.every(row =>
+                row.id === 'obj-1-el-1' && row.name === 'Основное здание')) {
+                delete records['obj-1'];
+                delete records['obj-1-el-1'];
+            }
+            if (records['contractor-1']?.name === 'Пример подрядчика') delete records['contractor-1'];
+            if (legacySettings) {
+                legacySettings.objects = legacySettings.objects.filter(obj =>
+                    obj.id !== 'obj-1' || obj.name !== 'Пример объекта' ||
+                    obj.elements.some(name => name !== 'Основное здание'));
+                legacySettings.contractors = legacySettings.contractors.filter(name => name !== 'Пример подрядчика');
+            }
             sharedRecords = records;
 
             const imported = mergeLegacySharedData(legacySettings, legacyTypes, legacyFormulations);

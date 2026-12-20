@@ -673,7 +673,7 @@
   <div class="title-2">ВИЗУАЛЬНОГО ОСМОТРА ЭЛЕКТРОМОНТАЖНЫХ РАБОТ</div>
 
   <div class="city-date">
-    <input class="cell-input" style="width:160px" placeholder="Город" aria-label="Город">
+    <input class="cell-input" style="width:160px" value="г. Москва" placeholder="Город" aria-label="Город">
     <span>
       «<input id="dateDay" class="cell-input" style="display:inline-block;width:44px;text-align:center;" autocomplete="off" />»
       <input id="dateMonth" class="cell-input month-input" style="display:inline-block;text-align:center;" autocomplete="off" />
@@ -921,7 +921,7 @@ const REPRESENTATIVES_COUNT = 5;
 const DEFAULT_WORKS_COUNT = 12;
 
 const STORAGE_KEY = 'eo_offline_act_settings_v2';
-const SETTINGS_VERSION = 2;
+const SETTINGS_VERSION = 3;
 
 /* Месяцы в родительном падеже — для полей «12 ноября 2026». */
 const MONTHS_GENITIVE = [
@@ -957,10 +957,22 @@ const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const DEFAULT_SETTINGS = {
   version: SETTINGS_VERSION,
   people: [
-
+    { fio: 'Гагарин П.А.', position: 'Главный специалист', org: 'АНО «КВБ»' },
+    { fio: 'Хитрых И.А.', position: 'Руководитель ЭЛ', org: 'ООО «МСЦ»' },
+    { fio: 'Мгоян Р.М.', position: 'Зам. руководителя ЭЛ', org: 'ООО «МСЦ»' },
+    { fio: 'Хван И.Р.', position: 'Ведущий специалист', org: 'ГБУ «Московские ярмарки»' },
+    { fio: 'Дворецкий Р.С.', position: '', org: '' },
+    { fio: 'Караткевич В.А.', position: '', org: '' },
+    { fio: 'Жирнов П.А.', position: '', org: '' },
+    { fio: 'Густомясов Е.Е.', position: '', org: '' }
   ],
   orgs: [
-
+    'АНО «КВБ»',
+    'ООО «МСЦ»',
+    'ООО «Город Мастеров»',
+    'ООО «ПФК Зодчий»',
+    'ООО «Ухоженный сад»',
+    'ГБУ «Московские ярмарки»'
   ],
   positions: [
     'Главный специалист',
@@ -974,7 +986,8 @@ const DEFAULT_SETTINGS = {
     'Бригадир'
   ],
   objects: [
-
+    'МПК "Северное Тушино" по адресу г. Москва, СЗАО район Северное Тушино, ул. Свободы вл. 50-70',
+    'Сборно-разборные конструкции в стиле "Царицынский" по адресу: г. Москва, ЮАО, ГМЗ "Царицыно", ул. Дольская, вл. 1, 7 КПП'
   ],
   rooms: [
     'Система наружного электроосвещения',
@@ -1172,7 +1185,7 @@ function loadSettings() {
   try {
     const data = JSON.parse(raw);
     if (!data || typeof data !== 'object') throw new Error('Ожидался объект настроек');
-    return {
+    const restored = {
       version: SETTINGS_VERSION,
       people: sanitizePeople(data.people) || defaults.people,
       orgs: sanitizeStringList(data.orgs) || defaults.orgs,
@@ -1180,6 +1193,14 @@ function loadSettings() {
       objects: sanitizeStringList(data.objects) || defaults.objects,
       rooms: sanitizeStringList(data.rooms) || defaults.rooms
     };
+    if (data.version === 2) {
+      restored.people = sanitizePeople([...restored.people, ...defaults.people]);
+      for (const key of ['orgs', 'objects', 'positions', 'rooms']) {
+        restored[key] = uniqueStrings([...restored[key], ...defaults[key]]);
+      }
+      saveSettingsToStorage(restored);
+    }
+    return restored;
   } catch (error) {
     console.warn('Настройки повреждены, используем заводские:', error);
     return defaults;

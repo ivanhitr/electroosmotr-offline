@@ -7,7 +7,7 @@
    версию кэша ниже (v1 → v2). Сама страница обновляется автоматически.
    ===================================================================== */
 
-const CACHE = 'electroosmotr-offline-v1';
+const CACHE = 'electroosmotr-offline-v2';
 
 const SHELL = [
     './',
