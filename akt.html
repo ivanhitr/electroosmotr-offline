@@ -585,7 +585,7 @@
   }
 
   /* ---------- Узкие экраны: компактные поля дат ---------- */
-  @media (max-width: 430px) {
+  @media screen and (max-width: 430px) {
     .month-input { width: 72px; }
     #dateYear, #workStartYear, #workEndYear { width: 48px !important; }
     .date-btn { min-width: 30px; min-height: 30px; font-size: 14px; padding: 2px 5px; }
@@ -594,8 +594,9 @@
   }
 
   /* ---------- Печать / PDF ---------- */
-  @page { margin: 10mm; }
-  @media print {
+</style>
+<style id="actPrint" media="print">
+  @page { size: A4 portrait; margin: 10mm; }
     body { background: #fff; padding: 0; font-size: 11px; }
     body.modal-open { overflow: visible; }
     .page { box-shadow: none; padding: 0; max-width: none; margin: 0; width: 100%; }
@@ -658,8 +659,13 @@
     }
 
     .person-row { page-break-inside: avoid; }
-    table.works tr { page-break-inside: avoid; }
-  }
+    table.works tr { page-break-inside: avoid; height: var(--act-row-height, auto); }
+    .fill-first-page .disclaimer { break-before: page; page-break-before: always; }
+    .page.measuring-print { width: 190mm; }
+    .measuring-print .month-input { width: 95px; }
+    .measuring-print #dateYear, .measuring-print #workStartYear,
+    .measuring-print #workEndYear { width: 64px !important; }
+    .measuring-print .fix-date { font-size: 11px; }
 </style>
 </head>
 <body>
@@ -2339,8 +2345,47 @@ function cleanupPrintFields() {
   printFieldReplacements = [];
 }
 
+function resetPrintedRows() {
+  document.getElementById('actPage').classList.remove('fill-first-page');
+  for (const row of document.querySelectorAll('#worksTable tbody tr')) {
+    row.style.removeProperty('--act-row-height');
+  }
+}
+
+function fitPrintedRows() {
+  const page = document.getElementById('actPage');
+  const styles = document.getElementById('actPrint');
+  const table = document.getElementById('worksTable');
+  const rows = Array.from(table.tBodies[0].rows);
+  const firstSignature = page.querySelector('[data-kind="representative"]');
+  if (!rows.length || !firstSignature) return;
+
+  // beforeprint может сработать ещё в экранном режиме. Измеряем в стилях
+  // печати при ширине A4 за вычетом полей по 10 мм с каждой стороны.
+  styles.media = 'all';
+  page.classList.add('measuring-print');
+  try {
+    const bounds = page.getBoundingClientRect();
+    const bottom = bounds.top + bounds.width * 277 / 190;
+    // Строка представителя не делится между листами. Если первая уже
+    // не помещается, сохраняем естественную разбивку всего документа.
+    if (firstSignature.getBoundingClientRect().bottom > bottom) return;
+    const free = bottom - table.getBoundingClientRect().bottom - 2;
+    if (free <= 0) return;
+    const heights = rows.map(row => row.getBoundingClientRect().height);
+    rows.forEach((row, i) => {
+      row.style.setProperty('--act-row-height', (heights[i] + free / rows.length) + 'px');
+    });
+    page.classList.add('fill-first-page');
+  } finally {
+    page.classList.remove('measuring-print');
+    styles.media = 'print';
+  }
+}
+
 function initPrintEvents() {
   window.addEventListener('beforeprint', () => {
+    resetPrintedRows();
     cleanupPrintFields();
 
     ['objectName', 'roomName'].forEach(id => {
@@ -2354,9 +2399,11 @@ function initPrintEvents() {
       input.style.display = 'none';
       printFieldReplacements.push({ input: input, value: value });
     });
+    fitPrintedRows();
   });
 
   window.addEventListener('afterprint', () => {
+    resetPrintedRows();
     cleanupPrintFields();
 
     if (printTitleBefore !== null) {
