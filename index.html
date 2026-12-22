@@ -544,6 +544,18 @@
         }
         #defect-formulations[hidden] { display: none; }
         #defect-formulations-label[hidden] { display: none; }
+        #defect-formulations-more { margin-bottom: 12px; }
+        #defect-formulations-more[hidden] { display: none; }
+        #defect-formulations-more summary { cursor: pointer; }
+        #defect-formulations-list {
+            display: grid;
+            gap: 7px;
+            max-height: 34dvh;
+            overflow-y: auto;
+            padding: 8px 4px;
+            overscroll-behavior: contain;
+        }
+        #defect-formulations-list .formulation-chip { width: 100%; }
         .formulation-chip {
             max-width: 100%;
             padding: 7px 11px;
@@ -1817,6 +1829,10 @@
         <p class="sheet-sub" id="sheet-defect-sub">Вид работ</p>
         <p class="label" id="defect-formulations-label" hidden>Готовые формулировки</p>
         <div class="formulation-chips" id="defect-formulations" aria-label="Формулировки" hidden></div>
+        <details id="defect-formulations-more" hidden>
+            <summary class="btn btn-ghost">Все формулировки</summary>
+            <div id="defect-formulations-list" role="region" aria-label="Все формулировки" tabindex="0"></div>
+        </details>
         <div class="field-group">
             <label class="label" for="defect-desc-input">Что не так</label>
             <textarea class="field field--area" id="defect-desc-input" rows="4" placeholder="Например: крепление кабеля отсутствует на участке 3 метра" maxlength="500"></textarea>
@@ -2136,6 +2152,11 @@
        Для своих видов работ предустановленных формулировок нет. */
     const PRESET_FORMULATIONS = {
         'Визуальный контроль ВРУ, электрощитов (ЩР, ЩО, ЩС и т.п.)': [
+            'Отсутствует маркировка щита.',
+            'На внешней стороне дверцы щита отсутствует знак безопасности.',
+            'Отсутствует однолинейная схема щита.',
+            'Ввод кабелей в щит выполнен с нарушением степени защиты оболочки.',
+            'Ввод кабелей в щит выполнен без защиты от механических повреждений.',
             'Отсутствует маркировка отходящей линии',
             'Открыт неиспользуемый проём в лицевой панели',
             'Отсутствует защитная панель, видны неизолированные токоведущие части',
@@ -2143,6 +2164,9 @@
             'На корпусе щита видны повреждения или коррозия'
         ],
         'Визуальный контроль коммутационных аппаратов (автоматические выключатели, УЗО, АВДТ, ВН и т.п.)': [
+            'Отсутствует подключение N-проводника к АВДТ.',
+            'Не все групповые линии рабочего освещения оснащены УЗО или АВДТ с номинальным дифференциальным током срабатывания не более 30 мА.',
+            'На вводе отсутствует аппарат дифференциальной защиты с номинальным дифференциальным током срабатывания не более 300 мА.',
             'На корпусе аппарата видны трещины или сколы',
             'На корпусе или возле клемм видны следы перегрева или оплавления',
             'Отсутствует обозначение аппарата',
@@ -2150,6 +2174,9 @@
             'У присоединённого провода видна оголённая жила за пределами клеммы'
         ],
         'Визуальный контроль электроустановочных изделий и осветительного оборудования': [
+            'Кабель введён в наружную розетку через отверстие, не предусмотренное конструкцией корпуса.',
+            'Ввод кабеля в розетку выполнен без защиты от механических повреждений.',
+            'Ввод кабеля в распределительную коробку выполнен с нарушением степени защиты оболочки.',
             'Розетка или выключатель выступает из монтажной коробки',
             'Рамка или крышка повреждена либо отсутствует',
             'Корпус светильника или рассеиватель повреждён',
@@ -2157,6 +2184,11 @@
             'У розетки, выключателя или светильника видны следы перегрева'
         ],
         'Визуальный контроль прокладки кабеля (электропроводка (в том числе скрытая))': [
+            'Отсутствует маркировка кабельной линии.',
+            'Скрытая электропроводка за потолком или в пустоте перегородки из горючих материалов проложена в ПВХ-гофре.',
+            'Соединение участков ПВХ-гофры выполнено ненадлежащим образом.',
+            'ПВХ-гофра закреплена ненадлежащим образом.',
+            'ПВХ-гофра провисает и местами не закреплена к строительным конструкциям.',
             'Видимая оболочка кабеля повреждена',
             'Кабель провисает или вышел из крепления',
             'В месте прохода кабеля через острую кромку отсутствует видимая защита',
@@ -2164,6 +2196,13 @@
             'Распределительная коробка открыта или не имеет крышки'
         ],
         'Визуальный контроль заземления и системы уравнивания потенциалов': [
+            'Отсутствует видимое присоединение корпуса щита к защитному проводнику.',
+            'Отсутствует видимое присоединение металлического кабельного лотка к защитному проводнику.',
+            'Секции металлического кабельного лотка последовательно соединены в цепи заземления.',
+            'Отсутствует видимое присоединение металлического каркаса сооружения к защитному проводнику.',
+            'Отсутствует видимое присоединение металлической конструкции основания бассейна к защитному проводнику.',
+            'Отсутствует видимое присоединение корпуса мачты к защитному проводнику.',
+            'Отсутствует видимое присоединение металлической конструкции ограждения с установленным освещением к защитному проводнику.',
             'В предусмотренном месте не видно присоединения защитного проводника',
             'Защитный проводник видимо отсоединён или оборван',
             'В месте присоединения защитного проводника видна коррозия',
@@ -2171,6 +2210,7 @@
             'Перемычка уравнивания потенциалов видимо отсоединена или повреждена'
         ],
         'Визуальный контроль систем слаботочных сетей': [
+            'Слаботочная кабельная линия не закреплена и проложена без защиты от механических повреждений.',
             'На кабеле или порту отсутствует маркировка',
             'Видимая оболочка кабеля повреждена',
             'Кабель провисает или пережат креплением',
@@ -5459,7 +5499,18 @@
     function renderDefectFormulations(type) {
         const box = $('#defect-formulations');
         if (!box) return;
-        box.innerHTML = '';
+        const more = $('#defect-formulations-more');
+        const list = $('#defect-formulations-list');
+        box.replaceChildren();
+        list.replaceChildren();
+        more.hidden = true;
+        more.open = false;
+
+        function addChip(chip) {
+            if (box.children.length < 3) box.appendChild(chip);
+            else list.appendChild(chip);
+        }
+
         const presetType = Object.keys(PRESET_FORMULATIONS).find(function (name) {
             return formulationKey(name) === formulationKey(type);
         });
@@ -5475,7 +5526,7 @@
             return;
         }
         presets.forEach(function (formulation) {
-            box.appendChild(buildFormulationChip(type, formulation, false));
+            addChip(buildFormulationChip(type, formulation, false));
         });
         const seen = {};
         ownRecords.forEach(function (record) {
@@ -5488,9 +5539,10 @@
             const key = formulationKey(record.name);
             if (seen[key] !== record) return;
             const removable = canEditSharedRecord(record);
-            box.appendChild(buildFormulationChip(type, record.name, removable, record.id));
+            addChip(buildFormulationChip(type, record.name, removable, record.id));
         });
         box.hidden = false;
+        more.hidden = !list.children.length;
     }
 
     function buildFormulationChip(type, formulation, removable, recordId) {
@@ -5501,6 +5553,11 @@
         chip.textContent = formulation;
         chip.addEventListener('click', function () {
             appendFormulation(formulation);
+            const more = $('#defect-formulations-more');
+            if (more.open && more.contains(chip)) {
+                more.open = false;
+                more.querySelector('summary').focus();
+            }
         });
         if (!removable) return chip;
 
@@ -5542,7 +5599,6 @@
         }
         field.value = next;
         try {
-            field.focus();
             field.setSelectionRange(field.value.length, field.value.length);
         } catch (err) { /* игнорируем */ }
     }
