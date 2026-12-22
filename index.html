@@ -2459,13 +2459,26 @@
         document.body.classList.toggle('camera-open', cameraOpen);
     }
 
-    const sheetsWithBack = new Set(['sheet-work-list', 'sheet-defect']);
+    const sheetsWithBack = new Set(['sheet-work-list', 'sheet-defect', 'sheet-gallery']);
     let afterSheetBack = null;
 
-    function openSheet(id) {
-        if (sheetsWithBack.has(id) && history.state?.sheet !== id) {
+    function pushLayerHistory(id) {
+        if (history.state?.sheet !== id) {
             history.pushState({ screen: currentScreen, sheet: id }, '');
         }
+    }
+
+    function popLayerHistory(id, afterClose) {
+        if (history.state?.sheet === id) {
+            afterSheetBack = afterClose || function () {};
+            history.back();
+        } else if (afterClose) {
+            afterClose();
+        }
+    }
+
+    function openSheet(id) {
+        if (sheetsWithBack.has(id)) pushLayerHistory(id);
         const el = document.getElementById(id);
         if (!el) return;
         el.classList.add('open');
@@ -2477,12 +2490,8 @@
         if (!el) return;
         el.classList.remove('open');
         syncScrollLock();
-        if (sheetsWithBack.has(id) && history.state?.sheet === id) {
-            afterSheetBack = afterClose || function () {};
-            history.back();
-        } else if (afterClose) {
-            afterClose();
-        }
+        if (sheetsWithBack.has(id)) popLayerHistory(id, afterClose);
+        else if (afterClose) afterClose();
     }
 
     function closeAllSheets() {
@@ -5336,6 +5345,7 @@
             toast('Не удалось открыть фото', 'err');
             return;
         }
+        pushLayerHistory('lightbox');
         $('#lightbox').classList.add('open');
         $('#lightbox').setAttribute('aria-hidden', 'false');
         syncScrollLock();
@@ -5354,6 +5364,7 @@
     }
 
     function closeLightbox() {
+        const wasOpen = lightboxIsOpen();
         $('#lightbox').classList.remove('open');
         $('#lightbox').setAttribute('aria-hidden', 'true');
         if (lightboxUrl) {
@@ -5366,6 +5377,7 @@
         const counter = $('#lightbox-counter');
         if (counter) counter.textContent = '';
         syncScrollLock();
+        if (wasOpen) popLayerHistory('lightbox');
     }
 
     function photoGroupPhotos(photoId) {
@@ -6165,6 +6177,7 @@
             toast('Дефект не найден', 'err');
             return;
         }
+        pushLayerHistory('camera');
         cam.open = true;
         cam.busy = false;
         $('#camera').classList.add('open');
@@ -6177,7 +6190,7 @@
         startLiveCamera();
     }
 
-    function closeCamera() {
+    function closeCamera(stayOnScreen) {
         if (!cam.open) return;
         const target = cam.target;
         const attached = (function () {
@@ -6198,9 +6211,11 @@
         scheduleSave();
 
         /* Возвращаемся туда, где кадры видны: иначе кажется, что снимок потерялся */
-        if (target && target.kind === 'defect' && currentScreen === 'defect') {
-            goToScreen('inspection', { silent: true });
-        }
+        popLayerHistory('camera', function () {
+            if (stayOnScreen !== true && target && target.kind === 'defect' && currentScreen === 'defect') {
+                goBackToScreen('inspection');
+            }
+        });
         if (attached > 0) {
             toast('В осмотре ' + attached + ' ' + plural(attached, 'кадр', 'кадра', 'кадров'), 'ok', 2400);
         }
@@ -7518,6 +7533,18 @@
                 complete();
                 return;
             }
+            if (lightboxIsOpen()) {
+                closeLightbox();
+                return;
+            }
+            if (cam.open) {
+                closeCamera(true);
+                return;
+            }
+            if ($('#sheet-gallery').classList.contains('open')) {
+                closePhotoGallery();
+                return;
+            }
             if ($('#sheet-work-list').classList.contains('open')) {
                 if ($('#sheet-other').classList.contains('open')) closeSheet('sheet-other');
                 cancelWorksSheet();
@@ -7530,10 +7557,6 @@
             }
             if (event.state?.sheet) {
                 history.replaceState({ screen: event.state.screen }, '');
-            }
-            if (cam.open) {
-                closeCamera();
-                return;
             }
             const name = event.state && event.state.screen;
             if (name && SCREENS.indexOf(name) !== -1) {
