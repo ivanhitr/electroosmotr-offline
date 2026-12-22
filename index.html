@@ -2416,6 +2416,30 @@
         return many;
     }
 
+    function defectZipFolderName(room, defect, usedNames) {
+        const description = String(defect.description || '').trim();
+        const prefix = room.name ? room.name + ':' : '';
+        const text = prefix && description.toLowerCase().startsWith(prefix.toLowerCase())
+            ? description.slice(prefix.length).trim()
+            : description;
+        let base = safeZipName(text, safeZipName(defect.type, 'Дефект'))
+            .replace(/[\ud800-\udbff]$/, '')
+            .replace(/[. ]+$/, '');
+        // Windows treats device names as reserved, even with an extension.
+        if (/^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\s*\.|$)/i.test(base)) {
+            base = '_' + base;
+        }
+        let name = base;
+        for (let number = 2; usedNames.has(name.normalize('NFC').toLowerCase()); number++) {
+            const suffix = ' (' + number + ')';
+            const stem = base.slice(0, 80 - suffix.length)
+                .replace(/[\ud800-\udbff]$/, '').replace(/[. ]+$/, '');
+            name = stem + suffix;
+        }
+        usedNames.add(name.normalize('NFC').toLowerCase());
+        return name;
+    }
+
     /* Имя для папки/файла внутри ZIP: без запрещённых в Windows символов.
        Для обычных названий результат совпадает с версией 0.0. */
     function safeZipName(value, fallback) {
@@ -7006,6 +7030,7 @@
                 zip.file('Фото_удалены_по_сроку.txt', expiredNote);
             }
             const photosFolder = zip.folder('Папки с фото');
+            const defectNamesByRoom = new Map();
 
             state.rooms.forEach(function (room) {
                 const safeRoomName = safeZipName(room.name);
@@ -7020,20 +7045,15 @@
 
                 if (room.defects.length) {
                     const defectsFolder = roomFolder.folder('Дефекты');
-                    const groups = {};
+                    const roomKey = safeRoomName.normalize('NFC').toLowerCase();
+                    if (!defectNamesByRoom.has(roomKey)) defectNamesByRoom.set(roomKey, new Set());
+                    const usedNames = defectNamesByRoom.get(roomKey);
                     room.defects.forEach(function (def) {
-                        if (!groups[def.type]) groups[def.type] = [];
-                        groups[def.type].push(def);
-                    });
-                    Object.keys(groups).forEach(function (type) {
-                        const safeType = safeZipName(type);
-                        groups[type].forEach(function (def, index) {
-                            const typeFolder = defectsFolder.folder(safeType + ' (' + (index + 1) + ')');
-                            def.photos.forEach(function (photo, photoIndex) {
-                                if (!photo.blob) return;
-                                const suffix = def.photos.length > 1 ? '_' + (photoIndex + 1) : '';
-                                typeFolder.file('Дефект' + suffix + '.' + (photo.ext || 'jpg'), photo.blob);
-                            });
+                        const defectFolder = defectsFolder.folder(defectZipFolderName(room, def, usedNames));
+                        def.photos.forEach(function (photo, photoIndex) {
+                            if (!photo.blob) return;
+                            const suffix = def.photos.length > 1 ? '_' + (photoIndex + 1) : '';
+                            defectFolder.file('Дефект' + suffix + '.' + (photo.ext || 'jpg'), photo.blob);
                         });
                     });
                 }
