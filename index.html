@@ -542,6 +542,8 @@
             gap: 7px;
             margin: 0 0 12px;
         }
+        #defect-formulations[hidden] { display: none; }
+        #defect-formulations-label[hidden] { display: none; }
         .formulation-chip {
             max-width: 100%;
             padding: 7px 11px;
@@ -1813,12 +1815,13 @@
         <div class="grabber"></div>
         <h3 class="sheet-title" id="sheet-defect-title">Описание дефекта</h3>
         <p class="sheet-sub" id="sheet-defect-sub">Вид работ</p>
+        <p class="label" id="defect-formulations-label" hidden>Готовые формулировки</p>
+        <div class="formulation-chips" id="defect-formulations" aria-label="Формулировки" hidden></div>
         <div class="field-group">
             <label class="label" for="defect-desc-input">Что не так</label>
             <textarea class="field field--area" id="defect-desc-input" rows="4" placeholder="Например: крепление кабеля отсутствует на участке 3 метра" maxlength="500"></textarea>
         </div>
         <button class="btn btn-ghost btn-block formulation-save" type="button" id="defect-save-formulation">+ В формулировки</button>
-        <div class="formulation-chips" id="defect-formulations" aria-label="Формулировки" hidden></div>
         <div class="sheet-actions">
             <button class="btn btn-ghost" id="defect-cancel">Отмена</button>
             <button class="btn btn-primary" id="defect-ok">Далее</button>
@@ -5457,11 +5460,16 @@
         const box = $('#defect-formulations');
         if (!box) return;
         box.innerHTML = '';
-        const presets = PRESET_FORMULATIONS[type] || [];
+        const presetType = Object.keys(PRESET_FORMULATIONS).find(function (name) {
+            return formulationKey(name) === formulationKey(type);
+        });
+        const presets = PRESET_FORMULATIONS[presetType] || [];
+
         const ownRecords = activeSharedRecords('formulation').filter(function (record) {
             return record.workType === type &&
                 !isFormulationTaken(type, record.name);
         });
+        $('#defect-formulations-label').hidden = !presets.length && !ownRecords.length;
         if (!presets.length && !ownRecords.length) {
             box.hidden = true;
             return;
@@ -5704,7 +5712,7 @@
         renderDefectFormulations(type);
         $('#defect-ok').textContent = 'Далее';
         openSheet('sheet-defect');
-        focusFieldSoon(field, true);
+        if ($('#defect-formulations').hidden) focusFieldSoon(field, true);
     }
 
     /* =================================================================

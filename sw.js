@@ -7,7 +7,7 @@
    версию кэша ниже (v1 → v2). Сама страница обновляется автоматически.
    ===================================================================== */
 
-const CACHE = 'electroosmotr-offline-v5';
+const CACHE = 'electroosmotr-offline-v6';
 
 const SHELL = [
     './',
@@ -24,7 +24,10 @@ const SHELL = [
 ];
 
 self.addEventListener('install', event => {
-    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
+    event.waitUntil(caches.open(CACHE).then(async cache => {
+        await cache.addAll(SHELL.map(url => new Request(url, { cache: 'reload' })));
+        await self.skipWaiting();
+    }));
 });
 
 self.addEventListener('activate', event => {
