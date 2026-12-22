@@ -2459,18 +2459,30 @@
         document.body.classList.toggle('camera-open', cameraOpen);
     }
 
+    const sheetsWithBack = new Set(['sheet-work-list', 'sheet-defect']);
+    let afterSheetBack = null;
+
     function openSheet(id) {
+        if (sheetsWithBack.has(id) && history.state?.sheet !== id) {
+            history.pushState({ screen: currentScreen, sheet: id }, '');
+        }
         const el = document.getElementById(id);
         if (!el) return;
         el.classList.add('open');
         syncScrollLock();
     }
 
-    function closeSheet(id) {
+    function closeSheet(id, afterClose) {
         const el = document.getElementById(id);
         if (!el) return;
         el.classList.remove('open');
         syncScrollLock();
+        if (sheetsWithBack.has(id) && history.state?.sheet === id) {
+            afterSheetBack = afterClose || function () {};
+            history.back();
+        } else if (afterClose) {
+            afterClose();
+        }
     }
 
     function closeAllSheets() {
@@ -3518,6 +3530,7 @@
         const opts = options || {};
         if (!SCREENS.includes(name)) name = 'start';
 
+        const previousScreen = currentScreen;
         $$('.screen').forEach(function (el) { el.classList.remove('active'); });
         const target = document.getElementById('screen-' + name);
         if (target) target.classList.add('active');
@@ -3525,10 +3538,20 @@
         document.body.dataset.screen = name;
         updateSteps(name);
         if (!opts.silent) {
-            try { history.pushState({ screen: name }, ''); } catch (err) { /* не критично */ }
+            try { history.pushState({ screen: name, previousScreen: previousScreen }, ''); } catch (err) { /* не критично */ }
         }
         window.scrollTo({ top: 0, behavior: 'auto' });
         if (name === 'start') renderInspectionsList();
+    }
+
+    function goBackToScreen(name) {
+        const entry = history.state;
+        if (entry?.screen === currentScreen && entry.previousScreen === name) {
+            history.back();
+        } else {
+            history.replaceState({ screen: name }, '');
+            goToScreen(name, { silent: true });
+        }
     }
 
     function loadAppData() {
@@ -5594,6 +5617,8 @@
             next = prefix + phrase;
         } else if (/,\s*$/.test(base)) {
             next = base.replace(/,\s*$/, ', ') + phrase;
+        } else if (/[.!?…]$/u.test(base)) {
+            next = base + ' ' + phrase;
         } else {
             next = base + ', ' + phrase;
         }
@@ -5919,8 +5944,7 @@
         const onDone = workSheetOnDone;
         workSheetOnDone = null;
         workSheetOriginalSelection = [];
-        closeSheet('sheet-work-list');
-        if (onDone) onDone(selected);
+        closeSheet('sheet-work-list', onDone ? function () { onDone(selected); } : null);
     }
 
     function openOtherFromWorkList() {
@@ -6008,10 +6032,11 @@
             photos: []
         };
         room.defects.push(defect);
-        closeSheet('sheet-defect');
-        renderInspection();
-        scheduleSave();
-        openCamera({ kind: 'defect', id: defect.id });
+        closeSheet('sheet-defect', function () {
+            renderInspection();
+            scheduleSave();
+            openCamera({ kind: 'defect', id: defect.id });
+        });
     }
 
     function confirmOtherDefect() {
@@ -7185,11 +7210,12 @@
             goToScreen('params');
         });
         $('#btn-params-back').addEventListener('click', function () {
+            const target = paramsEditingInspection ? 'inspection' : 'start';
             paramsEditingInspection = false;
-            goToScreen('start');
+            goBackToScreen(target);
         });
         $('#btn-start-inspection').addEventListener('click', startInspection);
-        $('#btn-defect-back').addEventListener('click', function () { goToScreen('inspection'); });
+        $('#btn-defect-back').addEventListener('click', function () { goBackToScreen('inspection'); });
         $('#btn-new-inspection').addEventListener('click', resetInspection);
         $('#btn-list-new-inspection').addEventListener('click', resetInspection);
         $('#btn-inspection-to-list').addEventListener('click', function () {
@@ -7486,6 +7512,25 @@
 
         /* --- кнопка «Назад» на Android --- */
         window.addEventListener('popstate', function (event) {
+            if (afterSheetBack) {
+                const complete = afterSheetBack;
+                afterSheetBack = null;
+                complete();
+                return;
+            }
+            if ($('#sheet-work-list').classList.contains('open')) {
+                if ($('#sheet-other').classList.contains('open')) closeSheet('sheet-other');
+                cancelWorksSheet();
+                return;
+            }
+            if ($('#sheet-defect').classList.contains('open')) {
+                closeSheet('sheet-defect');
+                defectEditingId = null;
+                return;
+            }
+            if (event.state?.sheet) {
+                history.replaceState({ screen: event.state.screen }, '');
+            }
             if (cam.open) {
                 closeCamera();
                 return;
